@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>trabalho de campo</title>
+    <style>
+        :root { --primary: #002d5b; --accent: #ef6c00; --bg: #f4f7f6; --success: #28a745; --lock: #6c757d; }
+        body { font-family: 'Segoe UI', sans-serif; margin: 0; background: var(--bg); display: flex; height: 100vh; overflow: hidden; }
+
+        /* Sidebar */
+        .sidebar { width: 170px; background: var(--primary); color: white; display: flex; flex-direction: column; padding: 10px; flex-shrink: 0; }
+        .sidebar h3 { font-size: 11px; text-align: center; border-bottom: 1px solid rgba(255,255,255,0.2); padding-bottom: 10px; margin-bottom: 15px; }
+        .equipe-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 8px; margin-bottom: 5px; background: rgba(255,255,255,0.05); border-radius: 4px; font-size: 12px; cursor: pointer; }
+        .equipe-item.active { background: #fff; color: var(--primary); font-weight: bold; }
+        .btn-del-eq { color: #ff8a8a; border: none; background: none; cursor: pointer; display: none; }
+
+        /* Assinatura no Menu */
+        .signature-menu { margin-top: auto; font-size: 10px; color: #abd4ff; text-align: center; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 10px; }
+
+        /* Main */
+        .main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+        .config-bar { background: #e9ecef; padding: 10px 20px; display: flex; gap: 20px; font-size: 11px; border-bottom: 1px solid #ccc; flex-shrink: 0; align-items: center; }
+        .adm-only { display: none; align-items: center; gap: 8px; border-left: 1px solid #ccc; padding-left: 15px; }
+        
+        /* Entrada */
+        .entry-bar { background: #fff; padding: 15px 20px; border-bottom: 1px solid #ddd; display: flex; gap: 10px; align-items: flex-end; }
+        .field { display: flex; flex-direction: column; gap: 4px; flex: 1; }
+        .field label { font-size: 10px; font-weight: bold; color: #666; }
+        input.entry { padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 12px; outline: none; }
+        .btn-plus { background: var(--accent); color: white; border: none; padding: 8px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .btn-lancar { background: var(--success); color: white; border: none; padding: 10px 20px; border-radius: 4px; font-weight: bold; cursor: pointer; }
+
+        /* Treeview */
+        .content-wrap { flex: 1; display: grid; grid-template-columns: 1fr 280px; gap: 15px; padding: 15px; overflow: hidden; }
+        .scroll-area { overflow-y: auto; background: white; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); }
+        .ranking-card { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 8px rgba(0,0,0,0.05); overflow-y: auto; }
+        .ranking-item { display: flex; justify-content: space-between; padding: 10px; border-bottom: 1px solid #eee; font-size: 13px; }
+        .ranking-item:first-child { background: #fff9c4; font-weight: bold; border-radius: 4px; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th { background: #f1f1f1; padding: 12px; text-align: left; position: sticky; top: 0; }
+        td { padding: 10px; border-bottom: 1px solid #eee; }
+
+        /* Assinatura de Impressão */
+        #print-signature { display: none; text-align: center; margin-top: 50px; }
+
+        @media print {
+            .sidebar, .config-bar, .entry-bar, .ranking-card, #lockBtn, .btn-lancar, th:last-child, td:last-child { display: none !important; }
+            .main { width: 100%; }
+            .content-wrap { display: block; }
+            #print-signature { display: block !important; }
+            .scroll-area { overflow: visible; border: none; }
+            table { width: 100%; border: 1px solid #000; }
+        }
+    </style>
+</head>
+<body>
+
+<div class="sidebar">
+    <h3>Equipes de Automaçao</h3>
+    <div id="listaEquipes" style="flex:1; overflow-y:auto;"></div>
+    <button id="btnNovaEq" onclick="addEquipe()" style="display:none; background: var(--success); color:white; border:none; padding:10px; border-radius:4px; font-size:11px; cursor:pointer; font-weight:bold; margin-top:5px;">+ EQUIPE</button>
+    
+    <div class="signature-menu">
+        Desenvolvido por:<br>
+        <strong>JOSE NILTON FERREIRA</strong><br>
+        TEC EM AUTOMAÇÃO
+    </div>
+</div>
+
+<div class="main">
+    <div class="config-bar">
+        <div style="display:flex; align-items:center; gap:8px;">
+            <strong>🏙️ ROTA:</strong>
+            <input type="text" id="newLoc" placeholder="Cidade..." style="font-size:11px; padding:4px;">
+            <button onclick="salvarConfig('loc')" style="cursor:pointer; background:var(--primary); color:white; border:none; padding:4px 8px; border-radius:3px;">GRAVAR</button>
+        </div>
+
+        <button class="btn-lock" id="lockBtn" onclick="toggleAdmin()">🔒 ACESSO ADM</button>
+        
+        <div class="adm-only" id="adminFields">
+            <strong>🛠️ VINCULAR PONTOS:</strong>
+            <input type="text" id="newAtiv" placeholder="Atividade..." style="font-size:11px; padding:4px;">
+            <input type="number" id="newPts" placeholder="Pts" style="width:40px; font-size:11px; padding:4px;">
+            <button onclick="salvarConfig('ativ')" style="cursor:pointer; background:var(--success); color:white; border:none; padding:4px 8px; border-radius:3px;">SALVAR</button>
+        </div>
+    </div>
+
+    <div class="entry-bar">
+        <div class="field" style="flex:0; width:120px;"><label>Data</label><input type="date" id="inData" class="entry"></div>
+        <div class="field"><label>Rota (Cidades)</label>
+            <div style="display:flex; gap:3px;"><input type="text" id="inLoc" list="dlLoc" class="entry" style="flex:1"><button class="btn-plus" onclick="somar('loc')">+</button></div>
+        </div>
+        <div class="field"><label>Atividade (Serviços)</label>
+            <div style="display:flex; gap:3px;"><input type="text" id="inAtiv" list="dlAtiv" class="entry" style="flex:1"><button class="btn-plus" onclick="somar('ativ')">+</button></div>
+        </div>
+        <div class="field" style="flex:0; width:70px;"><label>KM Ini</label><input type="number" id="inK1" class="entry"></div>
+        <div class="field" style="flex:0; width:70px;"><label>KM Fim</label><input type="number" id="inK2" class="entry"></div>
+        <button class="btn-lancar" onclick="lancar()">LANÇAR</button>
+    </div>
+
+    <div class="content-wrap">
+        <div class="scroll-area">
+            <table>
+                <thead><tr><th>Data</th><th>Rota</th><th>Atividade</th><th>Pts</th><th>KM</th><th>Ação</th></tr></thead>
+                <tbody id="corpoTabela"></tbody>
+            </table>
+            
+            <!-- Assinatura Final no Relatório -->
+            <div id="print-signature">
+                <p>___________________________________________________</p>
+                <strong>JOSE NILTON FERREIRA</strong><br>
+                TEC EM AUTOMAÇÃO | Trabalho de Campo 
+            </div>
+        </div>
+        <div class="ranking-card">
+            <h4 style="margin:0 0 15px 0;">🏆 Ranking de Score</h4>
+            <div id="rankingList"></div>
+        </div>
+    </div>
+</div>
+
+<datalist id="dlLoc"></datalist><datalist id="dlAtiv"></datalist>
+
+<script>
+    const SENHA = "123";
+    let isAdmin = false;
+    let equipeAtiva = "";
+    let equipes = JSON.parse(localStorage.getItem('E_LIST')) || ["EQUIPE 01"];
+    let dadosEq = JSON.parse(localStorage.getItem('E_DATA')) || {};
+    let mLoc = JSON.parse(localStorage.getItem('M_LOC')) || ["VIANA", "VILA VELHA", "SERRA", "CARIACICA"];
+    let mAtiv = JSON.parse(localStorage.getItem('M_ATV')) || {"VISTORIA": 20};
+
+    let rotaTmp = "", ativTmp = "", ptsTmp = 0;
+
+    function iniciar() {
+        renderSidebar();
+        renderConfigs();
+        setEquipe(equipes[0]);
+        document.getElementById('inData').valueAsDate = new Date();
+    }
+
+    function toggleAdmin() {
+        if (!isAdmin) {
+            let p = prompt("Senha Gestor:");
+            if (p === SENHA) {
+                isAdmin = true;
+                document.getElementById('lockBtn').innerText = "🔓 MODO GESTOR";
+                document.getElementById('lockBtn').style.background = "#28a745";
+                document.getElementById('adminFields').style.display = "flex";
+                document.getElementById('btnNovaEq').style.display = "block";
+                renderSidebar();
+                renderTabela();
+            } else { alert("Senha incorreta!"); }
+        } else { location.reload(); }
+    }
+
+    function somar(tipo) {
+        if(tipo === 'loc') {
+            let v = document.getElementById('inLoc').value.toUpperCase().trim();
+            if(!v) return;
+            rotaTmp += (rotaTmp ? " / " : "") + v;
+            document.getElementById('inLoc').value = ""; document.getElementById('inLoc').placeholder = rotaTmp;
+        } else {
+            let v = document.getElementById('inAtiv').value.toUpperCase().trim();
+            if(!v) return;
+            ptsTmp += (mAtiv[v] || 0);
+            ativTmp += (ativTmp ? ", " : "") + v;
+            document.getElementById('inAtiv').value = ""; document.getElementById('inAtiv').placeholder = ativTmp + " ("+ptsTmp+" pts)";
+        }
+    }
+
+    function lancar() {
+        if(!equipeAtiva) return;
+        const k1 = parseFloat(document.getElementById('inK1').value) || 0;
+        const k2 = parseFloat(document.getElementById('inK2').value) || 0;
+        const registro = {
+            data: document.getElementById('inData').value,
+            rota: rotaTmp || document.getElementById('inLoc').value.toUpperCase(),
+            ativ: ativTmp || document.getElementById('inAtiv').value.toUpperCase(),
+            pts: ptsTmp || (mAtiv[document.getElementById('inAtiv').value.toUpperCase()] || 0),
+            km: k2 - k1
+        };
+        if(!dadosEq[equipeAtiva]) dadosEq[equipeAtiva] = [];
+        dadosEq[equipeAtiva].push(registro);
+        rotaTmp = ""; ativTmp = ""; ptsTmp = 0;
+        document.getElementById('inLoc').placeholder = ""; document.getElementById('inAtiv').placeholder = "";
+        document.getElementById('inK1').value = k2; document.getElementById('inK2').value = "";
+        salvarETualizar();
+    }
+
+    function setEquipe(n) { equipeAtiva = n; renderSidebar(); renderTabela(); atualizarRanking(); }
+
+    function renderSidebar() {
+        document.getElementById('listaEquipes').innerHTML = equipes.map(eq => `
+            <div class="equipe-item ${eq === equipeAtiva ? 'active' : ''}" onclick="setEquipe('${eq}')">
+                ${eq} <button class="btn-del-eq" onclick="removerEq(event, '${eq}')" style="display:${isAdmin?'block':'none'}">×</button>
+            </div>`).join('');
+    }
+
+    function renderTabela() {
+        const corpo = document.getElementById('corpoTabela');
+        corpo.innerHTML = (dadosEq[equipeAtiva] || []).map((d, i) => `
+            <tr>
+                <td>${d.data.split('-').reverse().join('/')}</td><td>${d.rota}</td><td>${d.ativ}</td>
+                <td><b>${d.pts}</b></td><td><b>${d.km.toFixed(3)}</b></td>
+                <td><button onclick="removerLinha(${i})" style="color:red; border:none; background:none; cursor:pointer;">✖</button></td>
+            </tr>`).join('');
+    }
+
+    function atualizarRanking() {
+        let scores = equipes.map(eq => ({ nome: eq, pontos: (dadosEq[eq] || []).reduce((acc, curr) => acc + curr.pts, 0) }))
+                     .sort((a, b) => b.pontos - a.pontos);
+        document.getElementById('rankingList').innerHTML = scores.map((s, i) => `
+            <div class="ranking-item"><span>${i===0?'🥇':(i===1?'🥈':'👤')} ${s.nome}</span><strong>${s.pontos} pts</strong></div>`).join('');
+    }
+
+    function removerLinha(i) { if(confirm("Apagar linha?")) { dadosEq[equipeAtiva].splice(i, 1); salvarETualizar(); } }
+
+    function addEquipe() { if(isAdmin) { let n = prompt("Nome da Equipe:"); if(n) { equipes.push(n.toUpperCase()); salvarETualizar(); } } }
+
+    function removerEq(e, eq) { e.stopPropagation(); if(isAdmin && confirm(`Excluir ${eq}?`)) { equipes = equipes.filter(x => x !== eq); delete dadosEq[eq]; salvarETualizar(); location.reload(); } }
+
+    function salvarConfig(tipo) {
+        if(tipo === 'loc') {
+            const v = document.getElementById('newLoc').value.toUpperCase().trim();
+            if(v) mLoc.push(v); document.getElementById('newLoc').value = "";
+        } else {
+            if(!isAdmin) return;
+            const n = document.getElementById('newAtiv').value.toUpperCase().trim();
+            const p = parseInt(document.getElementById('newPts').value) || 0;
+            if(n) mAtiv[n] = p;
+            document.getElementById('newAtiv').value = ""; document.getElementById('newPts').value = "";
+        }
+        localStorage.setItem('M_LOC', JSON.stringify(mLoc));
+        localStorage.setItem('M_ATV', JSON.stringify(mAtiv));
+        renderConfigs();
+    }
+
+    function renderConfigs() {
+        document.getElementById('dlLoc').innerHTML = mLoc.map(l => `<option value="${l}">`).join('');
+        document.getElementById('dlAtiv').innerHTML = Object.keys(mAtiv).map(a => `<option value="${a}">`).join('');
+    }
+
+    function salvarETualizar() {
+        localStorage.setItem('E_LIST', JSON.stringify(equipes));
+        localStorage.setItem('E_DATA', JSON.stringify(dadosEq));
+        renderSidebar(); renderTabela(); atualizarRanking();
+    }
+
+    iniciar();
+</script>
+</body>
+</html>
